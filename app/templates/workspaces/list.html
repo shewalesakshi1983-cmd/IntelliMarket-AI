@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Workspaces · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <span class="eyebrow">YOUR PROJECTS</span>
+      <h1 class="h2 mt-2 mb-1">Workspaces</h1>
+      <p class="text-muted mb-0">Organize your market intelligence work.</p>
+    </div>
+    <a class="btn btn-primary" href="{{ url_for('workspaces.create_workspace') }}">New workspace</a>
+  </div>
+
+  <form method="get" class="row g-2 mb-4" role="search">
+    <div class="col-sm">
+      <label class="visually-hidden" for="workspace-search">Search workspaces by name</label>
+      <input class="form-control" id="workspace-search" name="q" type="search"
+             value="{{ search }}" placeholder="Search workspaces by name">
+    </div>
+    <div class="col-sm-auto">
+      <button class="btn btn-outline-light w-100" type="submit">Search</button>
+    </div>
+    {% if search %}
+      <div class="col-sm-auto">
+        <a class="btn btn-outline-light w-100" href="{{ url_for('workspaces.list_workspaces') }}">Clear</a>
+      </div>
+    {% endif %}
+  </form>
+
+  {% if workspaces %}
+    <div class="row g-3">
+      {% for workspace in workspaces %}
+        <div class="col-12 col-md-6 col-xl-4">
+          <article class="auth-card h-100">
+            <span class="eyebrow">{{ workspace.slug }}</span>
+            <h2 class="h4 mt-2">{{ workspace.name }}</h2>
+            <p class="text-muted">{{ workspace.description or "No description yet." }}</p>
+            <a class="btn btn-outline-light btn-sm" href="{{ url_for('workspaces.workspace_detail', workspace_id=workspace.id) }}">View workspace</a>
+          </article>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="auth-card">
+      <h2 class="h5">{{ "No matching workspaces" if search else "Your first workspace starts here" }}</h2>
+      <p class="text-muted mb-0">{{ "Try another search or clear the filter." if search else "Create a workspace to keep your projects organized." }}</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

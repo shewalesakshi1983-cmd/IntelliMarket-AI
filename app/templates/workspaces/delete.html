@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Delete {{ workspace.name }} · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">CONFIRM ACTION</span>
+  <h1 class="h2 mt-2">Delete workspace?</h1>
+  <p class="text-muted">You are about to delete <strong>{{ workspace.name }}</strong>. This cannot be undone. Workspaces with related data cannot be deleted.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-danger" type="submit">Delete workspace</button>
+    <a class="btn btn-outline-light ms-2" href="{{ url_for('workspaces.workspace_detail', workspace_id=workspace.id) }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

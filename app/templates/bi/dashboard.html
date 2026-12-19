@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}Business Intelligence · IntelliMarket AI{% endblock %}
+{% block head %}<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<style>
+  .bi-header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+  .bi-card,.bi-filter{background:rgb(23 36 58 / 92%);border:1px solid rgb(255 255 255 / 9%);border-radius:1rem;padding:1.15rem;height:100%}
+  .bi-kpi{min-height:120px}.bi-kpi-label{color:#9cacc1;font-size:.84rem}.bi-kpi-value{font-size:clamp(1.35rem,3vw,2rem);font-weight:750;letter-spacing:-.04em;margin-top:.35rem}.bi-kpi-note{font-size:.78rem;color:#9cacc1}
+  .bi-chart{width:100%;min-height:360px}.bi-section{scroll-margin-top:1rem}.bi-table{--bs-table-bg:transparent;--bs-table-color:#eaf1fb}.bi-jump a{white-space:nowrap}
+</style>{% endblock %}
+{% block content %}
+<section class="w-100">
+  <div class="bi-header mb-4"><div><span class="eyebrow">BUSINESS INTELLIGENCE</span><h1 class="h2 mt-2 mb-1">Executive dashboard</h1><p class="text-muted mb-0">Calculated from the selected dataset and current filters.</p></div>
+    <div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-light" href="{{ url_for('bi.report_history') }}">Report history</a>{% if dataset %}<a class="btn btn-outline-light" href="{{ url_for('eda.overview', dataset_id=dataset.id) }}">Open EDA</a>{% endif %}</div>
+  </div>
+
+  {% if not datasets %}<div class="bi-card"><h2 class="h5">No datasets available</h2><p class="text-muted mb-0">Create a workspace and upload a dataset before using Business Intelligence.</p></div>
+  {% elif not dataset %}<div class="bi-card"><p class="mb-0">Choose a dataset to begin.</p></div>
+  {% else %}
+  <form method="get" action="{{ url_for('bi.dashboard') }}" class="bi-filter mb-4">
+    <div class="row g-3 align-items-end">
+      <div class="col-12 col-md-4"><label class="form-label" for="workspace-select">Workspace</label><select class="form-select" id="workspace-select" name="workspace_id">{% for item in workspaces %}<option value="{{ item.id }}" {{ 'selected' if item.id == dataset.workspace_id }}>{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-4"><label class="form-label" for="dataset-select">Dataset</label><select class="form-select" id="dataset-select" name="dataset_id">{% for item in datasets %}<option value="{{ item.id }}" data-workspace="{{ item.workspace_id }}" {{ 'selected' if item.id == dataset.id }}>{{ item.name }}</option>{% endfor %}</select></div>
+      <div class="col-auto"><button class="btn btn-outline-light">Load dataset</button></div>
+    </div>
+    <hr class="border-secondary my-4"><h2 class="h6">Match the dataset columns to business fields</h2>
+    <p class="small text-muted">Suggestions use column names and types. Review them for each dataset. Revenue can also be calculated from quantity × price.</p>
+    <div class="row g-3">{% for key,label in [('revenue','Revenue / sales'),('profit','Profit'),('order','Order ID'),('customer','Customer'),('product','Product'),('category','Category'),('region','Region'),('date','Order date'),('quantity','Quantity / units'),('price','Unit price'),('cost','Cost')] %}
+      <div class="col-12 col-sm-6 col-lg-3"><label class="form-label" for="column-{{ key }}">{{ label }}</label><select id="column-{{ key }}" class="form-select" name="column_{{ key }}"><option value="">Not mapped</option>{% for column in column_options[key] %}<option value="{{ column }}" {{ 'selected' if mapping.get(key) == column }}>{{ column }}</option>{% endfor %}</select></div>
+    {% endfor %}</div>
+    <hr class="border-secondary my-4"><h2 class="h6">Dashboard filters</h2><div class="row g-3 align-items-end">
+      <div class="col-6 col-lg-2"><label class="form-label" for="date-from">From</label><input class="form-control" id="date-from" type="date" name="date_from" value="{{ filters.date_from }}" min="{{ min_date }}" max="{{ max_date }}"></div>
+      <div class="col-6 col-lg-2"><label class="form-label" for="date-to">To</label><input class="form-control" id="date-to" type="date" name="date_to" value="{{ filters.date_to }}" min="{{ min_date }}" max="{{ max_date }}"></div>
+      {% for key,label in [('product','Product'),('category','Category'),('region','Region'),('customer','Customer')] %}<div class="col-12 col-sm-6 col-lg-2"><label class="form-label" for="filter-{{ key }}">{{ label }}</label><select class="form-select" id="filter-{{ key }}" name="{{ key }}"><option value="">All {{ label|lower }}s</option>{% for value in filter_options[key] %}<option value="{{ value }}" {{ 'selected' if filters[key] == value }}>{{ value }}</option>{% endfor %}</select></div>{% endfor %}
+      <div class="col-12"><button class="btn btn-primary">Apply filters and refresh</button> <a class="btn btn-outline-light" href="{{ url_for('bi.dashboard', dataset_id=dataset.id, workspace_id=dataset.workspace_id) }}">Reset filters</a></div>
+    </div>
+  </form>
+
+  {% if invalid_mapping %}<div class="alert alert-error">{{ mapping_error }}</div>
+  {% elif kpis %}
+  {% if chart_error %}<div class="alert alert-info">{{ chart_error }} KPI calculations and table summaries are available. Install the Plotly dependency to render interactive charts.</div>{% endif %}
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3"><div><h2 class="h4 mb-1">Executive overview</h2><div class="small text-muted">{{ filtered_rows|default(0) }} filtered rows · {{ dataset.name }}</div></div>
+    <div class="d-flex gap-2 flex-wrap"><a class="btn btn-sm btn-outline-light" href="{{ url_for('bi.export_filtered', file_format='csv', **export_args) }}">Export filtered CSV</a><a class="btn btn-sm btn-outline-light" href="{{ url_for('bi.export_filtered', file_format='xlsx', **export_args) }}">Export filtered Excel</a></div></div>
+  <div class="row g-3 mb-4">
+    {% for label,key,format_kind in [('Total revenue','total_revenue','money'),('Total profit','total_profit','money'),('Total orders','total_orders','number'),('Total customers','total_customers','number'),('Average order value','average_order_value','money'),('Profit margin','profit_margin','percent'),('Revenue growth','revenue_growth','percent'),('Sales growth','sales_growth','percent')] %}
+    <div class="col-6 col-md-4 col-xl-3"><div class="bi-card bi-kpi"><div class="bi-kpi-label">{{ label }}</div><div class="bi-kpi-value">{% if kpis[key] is none %}—{% elif format_kind == 'money' %}{{ '{:,.2f}'.format(kpis[key]) }}{% elif format_kind == 'percent' %}{{ '{:+.2f}'.format(kpis[key]) }}%{% else %}{{ '{:,}'.format(kpis[key]) }}{% endif %}</div><div class="bi-kpi-note">{% if key == 'sales_growth' %}Compared with previous equal period; uses units when mapped, otherwise orders.{% elif key == 'revenue_growth' %}Compared with previous equal date period.{% elif key == 'profit_margin' %}Profit ÷ revenue.{% elif key == 'total_customers' and kpis[key] is none %}Map a customer column to calculate.{% else %}Based on current filters.{% endif %}</div></div></div>
+    {% endfor %}
+  </div>
+
+  <nav class="bi-jump d-flex overflow-auto gap-2 mb-4" aria-label="Dashboard sections"><a class="btn btn-sm btn-outline-light" href="#sales">Sales</a><a class="btn btn-sm btn-outline-light" href="#products">Products</a><a class="btn btn-sm btn-outline-light" href="#customers">Customers</a><a class="btn btn-sm btn-outline-light" href="#regions">Regions</a><a class="btn btn-sm btn-outline-light" href="#insights">Insights</a></nav>
+
+  <section id="sales" class="bi-section mb-4"><h2 class="h4 mb-3">Sales analytics</h2><div class="row g-3">
+    {% for key in ['monthly','weekly','daily','comparison','category','region'] %}{% if charts.get(key) %}<div class="col-12 {{ 'col-xl-6' if key in ['comparison','category','region'] else '' }}"><div class="bi-card"><div class="d-flex justify-content-between align-items-center"><h3 class="h6">{{ chart_labels[key] }}</h3><button type="button" class="btn btn-sm btn-outline-light" onclick="downloadChart('{{ key }}')">Export chart</button></div><div id="chart-{{ key }}" class="bi-chart" aria-label="{{ chart_labels[key] }} chart"></div></div></div>{% endif %}{% endfor %}
+  </div></section>
+
+  <section id="products" class="bi-section mb-4"><h2 class="h4 mb-3">Product performance</h2><div class="row g-3">
+    {% if charts.get('product') %}<div class="col-12 col-xl-6"><div class="bi-card"><div class="d-flex justify-content-between"><h3 class="h6">Top products by revenue</h3><button class="btn btn-sm btn-outline-light" onclick="downloadChart('product')">Export chart</button></div><div id="chart-product" class="bi-chart"></div></div></div>{% endif %}
+    <div class="col-12 {{ 'col-xl-6' if charts.get('product') else '' }}"><div class="bi-card"><h3 class="h6">Top and low revenue products</h3>{% if analytics.product.empty %}<p class="text-muted mb-0">Map a product column to see product performance.</p>{% else %}<div class="table-responsive"><table class="table bi-table"><thead><tr><th>Product</th><th>Revenue</th>{% if 'profit' in analytics.product.columns %}<th>Profit</th>{% endif %}</tr></thead><tbody>{% for row in analytics.product.head(5).itertuples(index=False) %}<tr><td>{{ row.label }}</td><td>{{ '{:,.2f}'.format(row.revenue) }}</td>{% if 'profit' in analytics.product.columns %}<td>{{ '{:,.2f}'.format(row.profit) }}</td>{% endif %}</tr>{% endfor %}</tbody></table></div><h4 class="h6 mt-3">Lowest revenue</h4><div class="table-responsive"><table class="table bi-table mb-0"><tbody>{% for row in analytics.product.sort_values('revenue').head(5).itertuples(index=False) %}<tr><td>{{ row.label }}</td><td>{{ '{:,.2f}'.format(row.revenue) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div></div>
+  </div></section>
+
+  <section id="customers" class="bi-section mb-4"><h2 class="h4 mb-3">Customer analytics</h2><div class="row g-3"><div class="col-12 col-xl-6"><div class="bi-card"><h3 class="h6">Top customers</h3>{% if analytics.customer.empty %}<p class="text-muted mb-0">Map a customer column to analyze customer purchases.</p>{% else %}<div class="table-responsive"><table class="table bi-table"><thead><tr><th>Customer</th><th>Revenue</th><th>Orders</th></tr></thead><tbody>{% for row in analytics.customer.head(10).itertuples(index=False) %}<tr><td>{{ row.label }}</td><td>{{ '{:,.2f}'.format(row.revenue) }}</td><td>{{ row.orders }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div></div>
+    {% if charts.get('customer') %}<div class="col-12 col-xl-6"><div class="bi-card"><div class="d-flex justify-content-between"><h3 class="h6">Customer purchases</h3><button class="btn btn-sm btn-outline-light" onclick="downloadChart('customer')">Export chart</button></div><div id="chart-customer" class="bi-chart"></div></div></div>{% endif %}</div></section>
+
+  <section id="regions" class="bi-section mb-4"><h2 class="h4 mb-3">Regional analytics</h2><div class="row g-3"><div class="col-12 col-lg-6"><div class="bi-card"><h3 class="h6">Revenue by region</h3>{% if analytics.region.empty %}<p class="text-muted mb-0">Map a region column to see regional performance.</p>{% else %}<div class="table-responsive"><table class="table bi-table"><thead><tr><th>Region</th><th>Revenue</th><th>Orders</th></tr></thead><tbody>{% for row in analytics.region.head(15).itertuples(index=False) %}<tr><td>{{ row.label }}</td><td>{{ '{:,.2f}'.format(row.revenue) }}</td><td>{{ row.orders }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</div></div></div></section>
+
+  <section id="insights" class="bi-section mb-4"><div class="bi-card"><h2 class="h4">Business insights</h2><ul class="mb-0">{% for insight in analytics.insights %}<li class="mb-2">{{ insight }}</li>{% endfor %}</ul></div></section>
+
+  <section class="bi-section mb-4"><div class="bi-card d-flex justify-content-between align-items-center flex-wrap gap-3"><div><h2 class="h5 mb-1">Save a business report</h2><p class="text-muted mb-0">Generate the current filtered PDF and add its KPI snapshot to report history.</p></div><form method="post" action="{{ url_for('bi.generate_report', dataset_id=dataset.id) }}" class="m-0"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% for key,value in export_args.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<button class="btn btn-primary">Generate PDF report</button></form></div></section>
+  {% endif %}
+  {% endif %}
+</section>
+{% if dataset and charts %}<script>
+const dashboardCharts = {{ charts|tojson }};
+for (const [name, serialized] of Object.entries(dashboardCharts)) {
+  const target = document.getElementById(`chart-${name}`);
+  if (!target) continue;
+  const figure = JSON.parse(serialized);
+  Plotly.newPlot(target, figure.data, figure.layout, {responsive:true, displaylogo:false, modeBarButtonsToAdd:['toImage']});
+}
+function downloadChart(name) { const target = document.getElementById(`chart-${name}`); if (target) Plotly.downloadImage(target, {format:'png', filename:`intellimarket-${name}`, height:650, width:1000, scale:2}); }
+const ws = document.getElementById('workspace-select'); const ds = document.getElementById('dataset-select');
+if (ws && ds) { ws.addEventListener('change', () => { const options = [...ds.options]; for (const option of options) option.hidden = option.dataset.workspace !== ws.value; const selected = ds.selectedOptions[0]; if (!selected || selected.hidden) { const next = options.find(option => !option.hidden); if (next) ds.value = next.value; } }); }
+</script>{% endif %}
+{% endblock %}

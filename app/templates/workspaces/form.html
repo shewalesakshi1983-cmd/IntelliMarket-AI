@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}{{ heading }} · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">WORKSPACE SETTINGS</span>
+  <h1 class="h2 mt-2">{{ heading }}</h1>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="mb-3">
+      {{ form.name.label(class="form-label") }}
+      {{ form.name(class="form-control", maxlength="120", autofocus=true, aria_invalid=("true" if form.name.errors else "false")) }}
+      {% for error in form.name.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="mb-4">
+      {{ form.description.label(class="form-label") }}
+      {{ form.description(class="form-control", rows="5", maxlength="2000", aria_invalid=("true" if form.description.errors else "false")) }}
+      {% for error in form.description.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+    </div>
+    {{ form.submit(class="btn btn-primary") }}
+    <a class="btn btn-outline-light ms-2" href="{{ url_for('workspaces.list_workspaces') }}">Cancel</a>
+  </form>
+</section>
+{% endblock %}

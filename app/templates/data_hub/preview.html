@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Preview · {{ dataset.name }}{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <a class="small text-decoration-none" href="{{ url_for('data_hub.workspace_datasets', workspace_id=workspace.id) }}">← Back to {{ workspace.name }} datasets</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 my-4">
+    <div>
+      <span class="eyebrow">{{ dataset.file_format|upper }} · {{ dataset.file_size_bytes|filesizeformat }}</span>
+      <h1 class="h2 mt-2 mb-1">{{ dataset.name }}</h1>
+      <p class="text-muted mb-0">{{ dataset.original_filename }} · {{ dataset.row_count }} rows · first 20 shown</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-light" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">Quality &amp; cleaning</a>
+      <a class="btn btn-outline-light" href="{{ url_for('data_hub.download_dataset', dataset_id=dataset.id) }}">Download</a>
+      <form method="post" action="{{ url_for('data_hub.delete_dataset', dataset_id=dataset.id) }}"
+            onsubmit="return confirm('Delete this dataset?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline-danger" type="submit">Delete</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="auth-card w-100 p-0 overflow-hidden">
+    {% if rows %}
+      <div class="table-responsive">
+        <table class="table table-dark table-striped table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              {% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <th scope="row">{{ loop.index }}</th>
+                {% for value in row %}<td>{{ value }}</td>{% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="p-4 text-muted mb-0">This dataset has headers but no data rows.</p>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

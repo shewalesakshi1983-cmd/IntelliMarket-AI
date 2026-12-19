@@ -1,0 +1,52 @@
+# Local Python environments
+venv/
+.venv/
+env/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Private uploads and generated output
+uploads/
+reports/
+models/trained/
+*.db
+*.sqlite
+*.sqlite3
+
+# Build artifacts and temporary files
+build/
+dist/
+*.egg-info/
+*.tmp
+*.temp
+*.log
+# AI coding agent local files
+.kilo/
+
+# Browser testing artifacts
+playwright_downloads/
+playwright_screenshots/
+
+# Temporary debug files
+debug_*.py
+check_*.py
+*_after_upload.html
+
+# Local browser captures and temporary HTML
+dataset_preview.html
+register_page.html
+*.html
+
+# Local IDE settings
+.vscode/

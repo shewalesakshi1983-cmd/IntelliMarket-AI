@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">YOUR WORKSPACE</span>
+  <h1 class="h2 mt-2">Welcome, {{ current_user.username }}.</h1>
+  <p class="text-muted mb-0">Your IntelliMarket AI dashboard is ready.</p>
+  <div class="d-flex flex-wrap gap-2 mt-4">
+    <a class="btn btn-primary" href="{{ url_for('workspaces.list_workspaces') }}">Manage workspaces</a>
+    <a class="btn btn-outline-light" href="{{ url_for('data_quality.index') }}">Data quality</a>
+    <a class="btn btn-outline-light" href="{{ url_for('eda.index') }}">Explore data</a>
+    <a class="btn btn-outline-light" href="{{ url_for('bi.dashboard') }}">Business intelligence</a>
+    <a class="btn btn-outline-light" href="{{ url_for('sql_studio.studio') }}">SQL Analytics Studio</a>
+    <a class="btn btn-outline-light" href="{{ url_for('reporting.dashboard') }}">Reporting Center</a>
+    <a class="btn btn-outline-light" href="{{ url_for('bi.dashboard') }}">Business intelligence</a>
+  </div>
+</section>
+{% endblock %}

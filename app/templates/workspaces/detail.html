@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ workspace.name }} · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">{{ workspace.slug }}</span>
+  <h1 class="h2 mt-2">{{ workspace.name }}</h1>
+  <p class="text-muted">{{ workspace.description or "No description has been added." }}</p>
+  <p class="small text-muted">Created {{ workspace.created_at.strftime("%B %d, %Y") }}</p>
+  <div class="d-flex flex-wrap gap-2 mt-4">
+    <a class="btn btn-primary" href="{{ url_for('workspaces.edit_workspace', workspace_id=workspace.id) }}">Edit</a>
+    <a class="btn btn-outline-light" href="{{ url_for('data_hub.workspace_datasets', workspace_id=workspace.id) }}">Datasets</a>
+    <a class="btn btn-outline-light" href="{{ url_for('data_quality.index', workspace_id=workspace.id) }}">Data quality</a>
+    <a class="btn btn-outline-light" href="{{ url_for('workspaces.list_workspaces') }}">All workspaces</a>
+    <a class="btn btn-outline-danger ms-sm-auto" href="{{ url_for('workspaces.delete_workspace', workspace_id=workspace.id) }}">Delete</a>
+  </div>
+</section>
+{% endblock %}

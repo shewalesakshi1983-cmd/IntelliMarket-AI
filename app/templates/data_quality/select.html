@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Data quality · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <div class="mb-4">
+    <span class="eyebrow">DATA QUALITY &amp; CLEANING</span>
+    <h1 class="h2 mt-2 mb-1">Choose a dataset</h1>
+    <p class="text-muted mb-0">Profile and clean CSV or Excel files from workspaces you own. Cleaning always saves a new version.</p>
+  </div>
+
+  <form method="get" class="row g-2 align-items-end mb-4" role="search">
+    <div class="col-12 col-lg-4">
+      <label class="form-label" for="quality-workspace">Workspace</label>
+      <select class="form-select" id="quality-workspace" name="workspace_id">
+        <option value="">All owned workspaces</option>
+        {% for workspace in workspaces %}
+          <option value="{{ workspace.id }}" {% if selected_workspace_id == workspace.id %}selected{% endif %}>{{ workspace.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-lg">
+      <label class="form-label" for="quality-search">Search</label>
+      <input class="form-control" id="quality-search" name="q" type="search" value="{{ search }}" placeholder="Dataset or file name">
+    </div>
+    <div class="col-12 col-md-3 col-lg-2">
+      <label class="form-label" for="quality-kind">Dataset kind</label>
+      <select class="form-select" id="quality-kind" name="kind">
+        <option value="all" {% if kind == "all" %}selected{% endif %}>All</option>
+        <option value="original" {% if kind == "original" %}selected{% endif %}>Original uploads</option>
+        <option value="cleaned" {% if kind == "cleaned" %}selected{% endif %}>Cleaned versions</option>
+      </select>
+    </div>
+    <div class="col-12 col-md-auto">
+      <button class="btn btn-outline-light w-100" type="submit">Apply filters</button>
+    </div>
+    {% if search or kind != "all" or selected_workspace_id %}
+      <div class="col-12 col-md-auto">
+        <a class="btn btn-outline-light w-100" href="{{ url_for('data_quality.index') }}">Clear</a>
+      </div>
+    {% endif %}
+  </form>
+
+  <div class="auth-card w-100 p-0 overflow-hidden">
+    {% if datasets %}
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Dataset</th>
+              <th scope="col">Workspace</th>
+              <th scope="col">Kind</th>
+              <th scope="col">Format</th>
+              <th scope="col">Rows</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for dataset in datasets %}
+              {% set meta = dataset.metadata_json or {} %}
+              <tr>
+                <td>
+                  <a class="fw-semibold text-decoration-none" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">{{ dataset.name }}</a>
+                  <div class="small text-muted">{{ dataset.original_filename }}</div>
+                </td>
+                <td>{{ dataset.workspace.name }}</td>
+                <td>
+                  {% if meta.derived_from_dataset_id %}
+                    <span class="badge text-bg-info">Cleaned v{{ meta.version or "?" }}</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">Original</span>
+                  {% endif %}
+                </td>
+                <td>{{ dataset.file_format|upper }}</td>
+                <td>{{ dataset.row_count if dataset.row_count is not none else "—" }}</td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-sm btn-primary" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">Open quality report</a>
+                  <a class="btn btn-sm btn-outline-light" href="{{ url_for('data_hub.preview_dataset', dataset_id=dataset.id) }}">Preview</a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-4">
+        <h2 class="h5">No datasets match these filters</h2>
+        <p class="text-muted mb-0">Upload a CSV or Excel file in a workspace, then return here to profile it.</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

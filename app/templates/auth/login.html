@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block title %}Log in · IntelliMarket AI{% endblock %}
+
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">WELCOME BACK</span>
+  <h1 class="h2 mt-2">Log in to IntelliMarket</h1>
+  <p class="text-muted mb-4">Continue to your market intelligence workspace.</p>
+  <form method="post" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="mb-3">
+      {{ form.identifier.label(class="form-label") }}
+      {{ form.identifier(class="form-control", autocomplete="username", aria_invalid=("true" if form.identifier.errors else "false")) }}
+      {% for error in form.identifier.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+    </div>
+    <div class="mb-3">
+      {{ form.password.label(class="form-label") }}
+      {{ form.password(class="form-control", autocomplete="current-password", aria_invalid=("true" if form.password.errors else "false")) }}
+      {% for error in form.password.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+    </div>
+    {{ form.submit(class="btn btn-primary w-100 py-2") }}
+  </form>
+  <p class="text-muted mt-4 mb-0">New here? <a href="{{ url_for('auth.register') }}">Create an account</a></p>
+</section>
+{% endblock %}

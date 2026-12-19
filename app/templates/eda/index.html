@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Exploratory analysis · IntelliMarket AI{% endblock %}
+{% block content %}
+<section class="w-100">
+  <span class="eyebrow">EXPLORATORY DATA ANALYSIS</span><h1 class="h2 mt-2">Choose a dataset</h1>
+  <p class="text-muted">Explore data in a workspace you own. Original files remain unchanged.</p>
+  <div class="row g-3">{% for dataset in datasets %}<div class="col-12 col-md-6 col-xl-4"><article class="auth-card w-100 h-100">
+    <h2 class="h5">{{ dataset.name }}</h2><p class="text-muted">{{ dataset.workspace.name }} · {{ dataset.row_count or 0 }} rows · {{ dataset.file_format|upper }}</p>
+    <a class="btn btn-primary" href="{{ url_for('eda.overview', dataset_id=dataset.id) }}">Explore dataset</a>
+  </article></div>{% else %}<div class="col-12"><div class="auth-card w-100"><p class="mb-0">No datasets are available. Upload one from a workspace first.</p></div></div>{% endfor %}</div>
+</section>
+{% endblock %}

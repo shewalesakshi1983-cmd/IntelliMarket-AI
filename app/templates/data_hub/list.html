@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Datasets · {{ workspace.name }}{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+    <div>
+      <a class="small text-decoration-none" href="{{ url_for('workspaces.workspace_detail', workspace_id=workspace.id) }}">← {{ workspace.name }}</a>
+      <span class="eyebrow d-block mt-3">DATA INTEGRATION HUB</span>
+      <h1 class="h2 mt-2 mb-1">Datasets</h1>
+      <p class="text-muted mb-0">Upload and explore data in this workspace.</p>
+    </div>
+  </div>
+
+  <section class="auth-card w-100 mb-4">
+    <h2 class="h5 mb-3">Upload a dataset</h2>
+    <form method="post" enctype="multipart/form-data"
+          action="{{ url_for('data_hub.upload_dataset', workspace_id=workspace.id) }}"
+          class="row g-3 align-items-end" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="col-12 col-lg-3">
+        {{ form.name.label(class="form-label") }}
+        {{ form.name(class="form-control", maxlength="160", placeholder="e.g. Quarterly sales") }}
+        {% for error in form.name.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-lg">
+        {{ form.file.label(class="form-label") }}
+        {{ form.file(class="form-control", accept=".csv,.xlsx,.xls") }}
+        <div class="form-text text-muted">CSV, XLSX, or XLS · maximum 16 MiB</div>
+        {% for error in form.file.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+      </div>
+      <div class="col-12 col-lg-auto">
+        {{ form.submit(class="btn btn-primary w-100") }}
+      </div>
+    </form>
+  </section>
+
+  <form method="get" class="row g-2 align-items-end mb-3" role="search">
+    <div class="col-12 col-md">
+      <label class="form-label" for="dataset-search">Search</label>
+      <input class="form-control" id="dataset-search" name="q" type="search"
+             value="{{ search }}" placeholder="Dataset or original file name">
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label" for="dataset-type">File type</label>
+      <select class="form-select" id="dataset-type" name="file_type">
+        <option value="">All file types</option>
+        {% for extension in file_types %}
+          <option value="{{ extension }}" {% if file_type == extension %}selected{% endif %}>{{ extension|upper }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-auto">
+      <button class="btn btn-outline-light w-100" type="submit">Apply filters</button>
+    </div>
+    {% if search or file_type %}
+      <div class="col-12 col-md-auto">
+        <a class="btn btn-outline-light w-100" href="{{ url_for('data_hub.workspace_datasets', workspace_id=workspace.id) }}">Clear</a>
+      </div>
+    {% endif %}
+  </form>
+
+  <div class="auth-card w-100 p-0 overflow-hidden">
+    {% if datasets %}
+      <div class="table-responsive">
+        <table class="table table-dark table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th scope="col">Dataset</th>
+              <th scope="col">File type</th>
+              <th scope="col">File size</th>
+              <th scope="col">Uploaded</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for dataset in datasets %}
+              <tr>
+                <td>
+                  <a class="fw-semibold text-decoration-none" href="{{ url_for('data_hub.preview_dataset', dataset_id=dataset.id) }}">{{ dataset.name }}</a>
+                  <div class="small text-muted">{{ dataset.original_filename }}</div>
+                </td>
+                <td><span class="badge text-bg-secondary">{{ dataset.file_format|upper }}</span></td>
+                <td>{{ dataset.file_size_bytes|filesizeformat }}</td>
+                <td>{{ dataset.created_at.strftime("%b %d, %Y") }}</td>
+                <td class="text-end text-nowrap">
+                  <a class="btn btn-sm btn-outline-light" href="{{ url_for('data_hub.preview_dataset', dataset_id=dataset.id) }}">Preview</a>
+                  <a class="btn btn-sm btn-outline-light" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">Quality</a>
+                  <a class="btn btn-sm btn-outline-light" href="{{ url_for('eda.overview', dataset_id=dataset.id) }}">EDA</a>
+                  <a class="btn btn-sm btn-outline-light" href="{{ url_for('data_hub.download_dataset', dataset_id=dataset.id) }}">Download</a>
+                  <form method="post" action="{{ url_for('data_hub.delete_dataset', dataset_id=dataset.id) }}"
+                        class="d-inline" onsubmit="return confirm('Delete this dataset?')">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="p-4">
+        <h2 class="h5">{{ "No matching datasets" if search or file_type else "No datasets uploaded yet" }}</h2>
+        <p class="text-muted mb-0">{{ "Change or clear your filters." if search or file_type else "Upload a CSV or Excel file to get started." }}</p>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b2d">
+    <title>{% block title %}IntelliMarket AI{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <style>
+      :root { color-scheme: dark; --ink: #eaf1fb; --muted: #9cacc1; --panel: #17243a; --accent: #70e1c1; }
+      body { min-height: 100vh; color: var(--ink); background: radial-gradient(ellipse at 75% 0%, #233d54 0, #101b2d 48%, #0c1422 100%); }
+      .navbar { background: rgb(12 20 34 / 72%); border-bottom: 1px solid rgb(255 255 255 / 8%); }
+      .navbar-brand { color: var(--ink); font-weight: 700; letter-spacing: -.03em; }
+      .brand-mark { color: var(--accent); }
+      .nav-link, .text-muted { color: var(--muted) !important; }
+      .page-wrap { min-height: calc(100vh - 70px); display: grid; align-items: center; padding-top: 3rem; padding-bottom: 3rem; }
+      .auth-card, .hero-panel { width: min(100%, 560px); margin: auto; padding: clamp(1.5rem, 5vw, 3rem); background: rgb(23 36 58 / 92%); border: 1px solid rgb(255 255 255 / 9%); border-radius: 1.25rem; box-shadow: 0 24px 80px rgb(0 0 0 / 25%); }
+      .hero-panel { width: min(100%, 900px); padding: clamp(2rem, 8vw, 6rem); }
+      .hero-panel h1 { max-width: 720px; margin: 1rem 0; font-size: clamp(2.4rem, 7vw, 5rem); font-weight: 700; letter-spacing: -.055em; }
+      .hero-panel p { max-width: 620px; margin-bottom: 2rem; color: var(--muted); font-size: 1.15rem; }
+      .eyebrow { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .16em; }
+      .form-control { color: var(--ink); background: #101b2d; border-color: #34455d; padding: .8rem 1rem; }
+      .form-control:focus, .form-select:focus { color: var(--ink); background-color: #101b2d; border-color: var(--accent); box-shadow: 0 0 0 .2rem rgb(112 225 193 / 15%); }
+      .form-select { color: var(--ink); background-color: #101b2d; border-color: #34455d; }
+      .form-label { color: #d7e2f0; }
+      .btn-primary { --bs-btn-bg: #27b996; --bs-btn-border-color: #27b996; --bs-btn-hover-bg: #1da17f; --bs-btn-hover-border-color: #1da17f; --bs-btn-color: #081c1a; --bs-btn-font-weight: 700; }
+      .btn-outline-light { --bs-btn-border-color: #61728a; --bs-btn-hover-bg: #24354e; }
+      a { color: var(--accent); }
+      .alert { border: 0; }
+      .alert-error { color: #ffd9dc; background: #512b3a; }
+      .alert-success { color: #d6fff1; background: #17473d; }
+      .alert-info { color: #dceaff; background: #263d5a; }
+    </style>
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    <nav class="navbar navbar-expand">
+      <div class="container">
+        <a class="navbar-brand" href="{{ url_for('main.home') }}"><span class="brand-mark">◆</span> IntelliMarket AI</a>
+        <div class="navbar-nav ms-auto align-items-center gap-2">
+          {% if current_user.is_authenticated %}
+            <a class="nav-link" href="{{ url_for('main.dashboard') }}">Dashboard</a>
+            <a class="nav-link" href="{{ url_for('workspaces.list_workspaces') }}">Workspaces</a>
+            <a class="nav-link" href="{{ url_for('data_quality.index') }}">Data quality</a>
+            <a class="nav-link" href="{{ url_for('eda.index') }}">EDA</a>
+            <a class="nav-link" href="{{ url_for('bi.dashboard') }}">BI Dashboard</a>
+            <a class="nav-link" href="{{ url_for('sql_studio.studio') }}">SQL Studio</a>
+            <a class="nav-link" href="{{ url_for('reporting.dashboard') }}">Reports</a>
+            <a class="nav-link" href="{{ url_for('predictive.dashboard') }}">Predictive</a>
+            <a class="nav-link" href="{{ url_for('assistant.index') }}">AI Analyst</a>
+            <a class="nav-link" href="{{ url_for('smart_insights.dashboard') }}">Smart insights</a>
+            {% if current_user.is_admin %}<a class="nav-link" href="{{ url_for('admin.dashboard') }}">Admin</a>{% endif %}
+            <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-light" type="submit">Log out</button>
+            </form>
+          {% else %}
+            <a class="nav-link" href="{{ url_for('auth.login') }}">Log in</a>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('auth.register') }}">Get started</a>
+          {% endif %}
+        </div>
+      </div>
+    </nav>
+    <main class="container page-wrap">
+      <div class="w-100">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category }}{% if category == 'error' %} alert-error{% endif %}" role="alert">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </body>
+</html>

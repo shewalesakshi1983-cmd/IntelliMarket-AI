@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% macro preview_table(columns, rows) %}
+  {% if rows %}
+    <div class="table-responsive">
+      <table class="table table-dark table-sm table-striped align-middle mb-0">
+        <thead><tr>{% for column in columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-muted p-3 mb-0">No data rows.</p>
+  {% endif %}
+{% endmacro %}
+
+{% block title %}Cleaning preview · {{ dataset.name }}{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <a class="small text-decoration-none" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">← Adjust cleaning options</a>
+  <div class="my-4">
+    <span class="eyebrow">REVIEW BEFORE APPLYING</span>
+    <h1 class="h2 mt-2 mb-1">Cleaning preview</h1>
+    <p class="text-muted mb-0">The source remains unchanged. Saving creates a new dataset version.</p>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+      <div class="auth-card w-100 h-100">
+        <h2 class="h6 text-muted">QUALITY SCORE</h2>
+        <p class="h3 mb-0">{{ comparison.quality_score_before }}% → {{ comparison.quality_score_after }}%</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="auth-card w-100 h-100">
+        <h2 class="h6 text-muted">MISSING VALUES</h2>
+        <p class="h3 mb-0">{{ comparison.missing_before }} → {{ comparison.missing_after }}</p>
+        <p class="small text-muted mb-0">{{ comparison.missing_reduction_percent }}% reduction</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="auth-card w-100 h-100">
+        <h2 class="h6 text-muted">ROWS AND DUPLICATES</h2>
+        <p class="mb-0">{{ comparison.rows_before }} → {{ comparison.rows_after }} rows</p>
+        <p class="small text-muted mb-0">{{ comparison.duplicates_before }} → {{ comparison.duplicates_after }} duplicate rows</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card w-100 mb-4">
+    <h2 class="h5">What will change</h2>
+    <ul class="mb-4">
+      {% for point in comparison.summary_points %}<li>{{ point }}</li>{% endfor %}
+    </ul>
+    <div class="row g-4">
+      {% for group_name, items in (("Counts", comparison.chart_data.overview), ("Scores", comparison.chart_data.scores)) %}
+        <div class="col-12 col-lg-6">
+          <h3 class="h6 text-muted">{{ group_name }}</h3>
+          {% for item in items %}
+            {% set peak = [item.before, item.after, 1] | max %}
+            <div class="mb-3">
+              <div class="d-flex justify-content-between small"><span>{{ item.label }}</span><span>{{ item.before }} → {{ item.after }}</span></div>
+              <div class="progress mb-1" style="height: 8px;" role="img" aria-label="{{ item.label }} before">
+                <div class="progress-bar" style="width: {{ (100 * item.before / peak) | round(1) }}%"></div>
+              </div>
+              <div class="progress" style="height: 8px;" role="img" aria-label="{{ item.label }} after">
+                <div class="progress-bar bg-info" style="width: {{ (100 * item.after / peak) | round(1) }}%"></div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="auth-card w-100 p-0 overflow-hidden mb-4">
+    <div class="table-responsive">
+      <table class="table table-dark table-hover table-sm align-middle mb-0">
+        <thead><tr><th>Column</th><th>Missing before</th><th>Missing after</th><th>Type before</th><th>Type after</th><th>Outliers after</th></tr></thead>
+        <tbody>
+          {% for before_column in before.columns %}
+            {% set after_column = after.columns[loop.index0] %}
+            <tr>
+              <th scope="row">{{ before_column.name }}</th>
+              <td>{{ before_column.missing_count }} ({{ before_column.missing_percent }}%)</td>
+              <td>{{ after_column.missing_count }} ({{ after_column.missing_percent }}%)</td>
+              <td>{{ before_column.dtype }}{% if before_column.type_issue %}<div class="small text-warning">{{ before_column.type_issue }}</div>{% endif %}</td>
+              <td>{{ after_column.dtype }}</td>
+              <td>{{ after_column.outlier_count if after_column.outlier_count is not none else "—" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-6">
+      <div class="auth-card w-100 p-0 overflow-hidden h-100">
+        <h2 class="h5 p-3 mb-0">Original sample (first 20 rows)</h2>
+        {{ preview_table(before_columns, before_rows) }}
+      </div>
+    </div>
+    <div class="col-12 col-xl-6">
+      <div class="auth-card w-100 p-0 overflow-hidden h-100">
+        <h2 class="h5 p-3 mb-0">Cleaned sample (first 20 rows)</h2>
+        {{ preview_table(after_columns, after_rows) }}
+      </div>
+    </div>
+  </div>
+
+  <div class="auth-card w-100">
+    <h2 class="h5">Save cleaned version</h2>
+    <p class="text-muted">Export format: {{ options.output_format|upper }}. The original uploaded file will not be overwritten.</p>
+    <form method="post" action="{{ url_for('data_quality.apply_cleaning', dataset_id=dataset.id) }}">
+      {{ form.csrf_token }}
+      <input type="hidden" name="preview_token" value="{{ preview_token }}">
+      {% for column in options.columns %}<input type="hidden" name="columns" value="{{ column }}">{% endfor %}
+      {% if options.remove_duplicates %}<input type="hidden" name="remove_duplicates" value="y">{% endif %}
+      <input type="hidden" name="missing_strategy" value="{{ options.missing_strategy }}">
+      <input type="hidden" name="fill_value" value="{{ options.fill_value }}">
+      <input type="hidden" name="conversion_type" value="{{ options.conversion_type }}">
+      <input type="hidden" name="output_format" value="{{ options.output_format }}">
+      <button class="btn btn-primary" type="submit">Save cleaned copy</button>
+      <a class="btn btn-outline-light ms-2" href="{{ url_for('data_quality.profile_dataset', dataset_id=dataset.id) }}">Cancel</a>
+    </form>
+  </div>
+</section>
+{% endblock %}

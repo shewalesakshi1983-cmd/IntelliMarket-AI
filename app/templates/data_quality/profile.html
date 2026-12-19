@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}Data quality · {{ dataset.name }}{% endblock %}
+
+{% block content %}
+<section class="w-100">
+  <a class="small text-decoration-none" href="{{ url_for('data_quality.index', workspace_id=workspace.id) }}">← Dataset selection</a>
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 my-4">
+    <div>
+      <span class="eyebrow">DATA QUALITY &amp; CLEANING</span>
+      <h1 class="h2 mt-2 mb-1">{{ dataset.name }}</h1>
+      <p class="text-muted mb-0">{{ dataset.original_filename }} · {{ dataset.file_format|upper }} · profile every column, then save a separate cleaned copy.</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-outline-light" href="{{ url_for('data_quality.export_dataset', dataset_id=dataset.id, file_format='csv') }}">Export CSV</a>
+      <a class="btn btn-outline-light" href="{{ url_for('data_quality.export_dataset', dataset_id=dataset.id, file_format='xlsx') }}">Export Excel</a>
+      <a class="btn btn-outline-light" href="{{ url_for('data_hub.workspace_datasets', workspace_id=workspace.id) }}">Workspace datasets</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="auth-card w-100 h-100"><span class="text-muted small">QUALITY SCORE</span><div class="h3 mb-0">{{ profile.quality_score }}%</div></div></div>
+    <div class="col-6 col-lg-3"><div class="auth-card w-100 h-100"><span class="text-muted small">COMPLETENESS</span><div class="h3 mb-0">{{ profile.completeness_percent }}%</div><div class="small text-muted">{{ profile.missing_values }} missing ({{ profile.missing_percent }}%)</div></div></div>
+    <div class="col-6 col-lg-3"><div class="auth-card w-100 h-100"><span class="text-muted small">UNIQUENESS</span><div class="h3 mb-0">{{ profile.uniqueness_percent }}%</div><div class="small text-muted">{{ profile.duplicate_rows }} duplicate rows</div></div></div>
+    <div class="col-6 col-lg-3"><div class="auth-card w-100 h-100"><span class="text-muted small">ROWS × COLUMNS</span><div class="h3 mb-0">{{ profile.row_count }} × {{ profile.column_count }}</div><div class="small text-muted">{{ profile.type_issue_columns }} type issues · {{ profile.total_outliers }} IQR outliers</div></div></div>
+  </div>
+
+  <div class="auth-card w-100 p-0 overflow-hidden mb-4">
+    <div class="table-responsive">
+      <table class="table table-dark table-hover table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Column</th><th>Type</th><th>Type issue</th><th>Count</th>
+            <th>Missing</th><th>Mean</th><th>Median</th><th>Std. dev.</th>
+            <th>Minimum</th><th>Maximum</th><th>Unique</th><th>IQR outliers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for column in profile.columns %}
+            <tr>
+              <th scope="row">{{ column.name }}</th>
+              <td>{{ column.dtype }}{% if column.inferred_type != column.dtype %}<div class="small text-info">suggested: {{ column.inferred_type }}</div>{% endif %}</td>
+              <td>{{ column.type_issue or "—" }}</td>
+              <td>{{ column.count }}</td>
+              <td>{{ column.missing_count }} ({{ column.missing_percent }}%)</td>
+              <td>{{ column.mean if column.mean is not none else "—" }}</td>
+              <td>{{ column.median if column.median is not none else "—" }}</td>
+              <td>{{ column.standard_deviation if column.standard_deviation is not none else "—" }}</td>
+              <td>{{ column.minimum if column.minimum is not none else "—" }}</td>
+              <td>{{ column.maximum if column.maximum is not none else "—" }}</td>
+              <td>{{ column.unique_values }}</td>
+              <td>{{ column.outlier_count if column.outlier_count is not none else "—" }}{% if column.outlier_percent is not none %} ({{ column.outlier_percent }}%){% endif %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <section class="auth-card w-100 p-0 overflow-hidden mb-4">
+    <h2 class="h5 p-3 mb-0">Dataset preview (first 20 rows)</h2>
+    {% if preview_rows %}
+      <div class="table-responsive">
+        <table class="table table-dark table-sm table-striped align-middle mb-0">
+          <thead><tr>{% for column in preview_columns %}<th>{{ column }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for row in preview_rows %}
+              <tr>{% for value in row %}<td>{{ value }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted p-3 mb-0">This dataset has headers but no data rows.</p>
+    {% endif %}
+  </section>
+
+  {% if lineage.parent_dataset or lineage.versions or lineage.stored_comparison or lineage.cleaning_logs %}
+    <section class="auth-card w-100 mb-4">
+      <span class="eyebrow">VERSION HISTORY</span>
+      <h2 class="h5 mt-2">Dataset lineage</h2>
+      {% if lineage.version_number %}
+        <p class="mb-2">This file is cleaned version {{ lineage.version_number }}.</p>
+      {% endif %}
+      {% if lineage.parent_dataset %}
+        <p class="mb-2">Derived from <a href="{{ url_for('data_quality.profile_dataset', dataset_id=lineage.parent_dataset.id) }}">{{ lineage.parent_dataset.name }}</a>. The source file was not overwritten.</p>
+      {% endif %}
+      {% if lineage.stored_comparison and lineage.stored_comparison.summary_points %}
+        <ul class="mb-3">
+          {% for point in lineage.stored_comparison.summary_points %}<li>{{ point }}</li>{% endfor %}
+        </ul>
+      {% endif %}
+      {% if lineage.versions %}
+        <div class="table-responsive">
+          <table class="table table-dark table-sm align-middle mb-0">
+            <thead><tr><th>Version</th><th>Name</th><th>Format</th></tr></thead>
+            <tbody>
+              {% for item in lineage.versions %}
+                {% set item_meta = item.metadata_json or {} %}
+                <tr>
+                  <td>{% if item_meta.version %}v{{ item_meta.version }}{% else %}Original{% endif %}</td>
+                  <td><a href="{{ url_for('data_quality.profile_dataset', dataset_id=item.id) }}">{{ item.name }}</a></td>
+                  <td>{{ item.file_format|upper }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+
+  <section class="auth-card w-100">
+    <span class="eyebrow">CREATE A CLEANED VERSION</span>
+    <h2 class="h4 mt-2">Choose cleaning operations</h2>
+    <p class="text-muted">Only selected columns are changed. If no columns are selected, operations apply to all columns. Numeric outliers are reported using the 1.5×IQR rule; values are not automatically removed.</p>
+    <form method="post" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="row g-3">
+        <div class="col-12 col-lg-5">
+          {{ form.columns.label(class="form-label") }}
+          {{ form.columns(class="form-select", size="8") }}
+          {% for error in form.columns.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-lg-7">
+          <div class="form-check mb-3">
+            {{ form.remove_duplicates(class="form-check-input") }}
+            {{ form.remove_duplicates.label(class="form-check-label") }}
+          </div>
+          <div class="mb-3">
+            {{ form.missing_strategy.label(class="form-label") }}
+            {{ form.missing_strategy(class="form-select") }}
+            {% for error in form.missing_strategy.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="mb-3">
+            {{ form.fill_value.label(class="form-label") }}
+            {{ form.fill_value(class="form-control", maxlength="256", placeholder="Required only for fill-with-a-value") }}
+            {% for error in form.fill_value.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="mb-3">
+            {{ form.conversion_type.label(class="form-label") }}
+            {{ form.conversion_type(class="form-select") }}
+            {% for error in form.conversion_type.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="mb-3">
+            {{ form.output_format.label(class="form-label") }}
+            {{ form.output_format(class="form-select") }}
+            {% for error in form.output_format.errors %}<div class="text-danger-emphasis small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+      <p class="small text-muted">Mean and median require numeric columns. Integer, date, and boolean conversions reject incompatible values. Preview changes before saving.</p>
+      {{ form.preview(class="btn btn-primary") }}
+    </form>
+  </section>
+</section>
+{% endblock %}

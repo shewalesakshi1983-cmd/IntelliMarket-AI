@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}SQL Analytics Studio · IntelliMarket AI{% endblock %}
+{% block head %}<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css">
+<style>
+  .studio-grid{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:1rem;align-items:start}
+  .studio-panel{background:rgb(23 36 58 / 92%);border:1px solid rgb(255 255 255 / 9%);border-radius:1rem;padding:1rem;min-width:0}
+  .studio-sticky{position:sticky;top:1rem;max-height:calc(100vh - 2rem);overflow:auto}
+  .db-table{border:1px solid #35465d;border-radius:.75rem;padding:.7rem;margin:.55rem 0;background:#122035}
+  .table-id{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.78rem;color:#70e1c1;overflow-wrap:anywhere}
+  .CodeMirror{height:350px;border:1px solid #34455d;border-radius:.5rem;font-size:.9rem}
+  .result-table{max-height:560px;overflow:auto}.result-table thead th{position:sticky;top:0;background:#1a2940;z-index:1;white-space:nowrap}
+  .studio-section{scroll-margin-top:1rem}.saved-card{border:1px solid #34455d;border-radius:.65rem;padding:.7rem;margin-top:.6rem}
+  @media(max-width: 991.98px){.studio-grid{grid-template-columns:1fr}.studio-sticky{position:static;max-height:none}}
+</style>{% endblock %}
+{% block content %}
+<section class="w-100">
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mb-4"><div><span class="eyebrow">READ-ONLY ANALYTICS</span><h1 class="h2 mt-2 mb-1">SQL Analytics Studio</h1><p class="text-muted mb-0">Query only datasets in workspaces you own. Application tables and credentials are not exposed.</p></div><a class="btn btn-outline-light" href="{{ url_for('sql_studio.studio') }}">Query history and saved SQL</a></div>
+  {% if not workspaces %}<div class="studio-panel"><h2 class="h5">No workspaces available</h2><p class="text-muted mb-0">Create a workspace and upload a dataset to explore it with SQL.</p></div>
+  {% elif not workspace %}<div class="studio-panel"><p class="mb-0">Choose a workspace to inspect its dataset tables.</p></div>
+  {% else %}
+  <form method="get" action="{{ url_for('sql_studio.studio') }}" class="studio-panel mb-3"><div class="row g-3 align-items-end"><div class="col-12 col-md-6"><label for="workspace-picker" class="form-label">Workspace database</label><select id="workspace-picker" name="workspace_id" class="form-select">{% for item in workspaces %}<option value="{{ item.id }}" {{ 'selected' if item.id == workspace.id }}>{{ item.name }}</option>{% endfor %}</select></div><div class="col-auto"><button class="btn btn-outline-light">Open workspace</button></div></div></form>
+  <div class="alert alert-info py-2 small">SQL runs in a temporary read-only SQLite catalog populated only with the selected workspace datasets. Limits: {{ max_tables }} tables, {{ '{:,}'.format(max_cells) }} cells, {{ '{:,}'.format(max_result_rows) }} result rows, 3 second query deadline. Use named bind values such as <code>:region</code>; parameters are entered as JSON.</div>
+  <div class="studio-grid">
+    <aside class="studio-panel studio-sticky" aria-label="Database explorer">
+      <div class="d-flex justify-content-between align-items-center"><h2 class="h5 mb-1">Database explorer</h2><span class="badge text-bg-secondary">{{ datasets|length }} tables</span></div>
+      <p class="small text-muted">{{ workspace.name }} workspace catalog. Tables are read-only dataset snapshots.</p>
+      {% if datasets|length > max_tables %}<div class="small text-warning-emphasis mb-2">Select no more than {{ max_tables }} tables per query.</div>{% endif %}
+      {% for item in table_schemas %}<div class="db-table">
+        <div class="form-check"><input class="form-check-input table-choice" type="checkbox" name="table_ids" value="{{ item.dataset.id }}" id="table-{{ item.dataset.id }}" form="execute-form" {{ 'checked' if item.dataset.id in selected_ids }}><label class="form-check-label fw-semibold" for="table-{{ item.dataset.id }}">{{ item.dataset.name }}</label></div>
+        <div class="table-id">{{ item.table }}</div><div class="small text-muted">{{ item.dataset.row_count or 0 }} rows · {{ item.columns|length }} columns</div>
+        <div class="d-flex gap-2 mt-2"><a class="small" href="{{ url_for('sql_studio.explore_dataset', workspace_id=workspace.id, dataset_id=item.dataset.id) }}">Schema &amp; preview</a><button class="btn btn-sm btn-outline-light py-0 px-2 insert-table" type="button" data-table="{{ item.table }}">Insert table name</button></div>
+        <div class="small text-muted mt-1">{% for column in item.columns[:8] %}<code>{{ column.name }}</code>{% if not loop.last %}, {% endif %}{% endfor %}{% if item.columns|length > 8 %} …{% endif %}</div>
+      </div>{% else %}<p class="small text-muted">No datasets in this workspace.</p>{% endfor %}
+      <h3 class="h6 mt-4">Saved queries</h3>{% for item in saved_queries %}{% set details = item.results_json or {} %}<div class="saved-card"><div class="d-flex justify-content-between gap-2"><a class="fw-semibold text-decoration-none" href="{{ url_for('sql_studio.open_saved_query', query_id=item.id) }}">{{ details.get('name','Untitled query') }}</a>{% if details.get('favorite') %}<span aria-label="Favourite">★</span>{% endif %}</div><div class="small text-muted">{{ details.get('description','') }}</div><div class="d-flex gap-1 mt-2"><form method="post" action="{{ url_for('sql_studio.favorite_query', query_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-light py-0" title="Toggle favourite">{{ 'Unfavourite' if details.get('favorite') else 'Favourite' }}</button></form><form method="post" action="{{ url_for('sql_studio.delete_saved_query', query_id=item.id) }}" onsubmit="return confirm('Delete this saved query?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger py-0">Delete</button></form></div></div>{% else %}<p class="small text-muted">No saved queries yet.</p>{% endfor %}
+      <h3 class="h6 mt-4">Recent execution history</h3>{% for item in history[:8] %}{% set params = item.parameters_json or {} %}<div class="saved-card"><a href="{{ url_for('sql_studio.execution_result', run_id=item.id) }}" class="text-decoration-none">Run #{{ item.id }} · {{ item.status|title }}</a><div class="small text-muted">{{ item.created_at.strftime('%b %d, %Y %H:%M') }}{% if item.error_message %} · {{ item.error_message }}{% endif %}</div><code class="small d-block text-truncate">{{ params.get('sql','') }}</code></div>{% else %}<p class="small text-muted">Queries you run will appear here.</p>{% endfor %}
+    </aside>
+
+    <main class="d-flex flex-column gap-3">
+      <section class="studio-panel studio-section" aria-labelledby="editor-title"><div class="d-flex justify-content-between align-items-start gap-2 flex-wrap"><div><h2 id="editor-title" class="h5">Query editor</h2><p class="small text-muted mb-2">Single read-only SELECT statement. Quote column names with spaces using double quotes.</p></div><span class="small text-muted">Named parameters · max {{ '{:,}'.format(max_query_length|default(10000)) }} characters</span></div>
+        <form id="execute-form" method="post" action="{{ url_for('sql_studio.execute_query') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="workspace_id" value="{{ workspace.id }}">
+          <input type="hidden" name="table_selection_present" value="1">
+          <label for="sql-editor" class="form-label">SQL</label><textarea id="sql-editor" name="sql" spellcheck="false">{{ query_sql or '' }}</textarea>
+          <div class="d-flex gap-2 flex-wrap mt-2"><button type="button" id="format-sql" class="btn btn-sm btn-outline-light">Format</button><button type="button" id="clear-sql" class="btn btn-sm btn-outline-light">Clear editor</button><button type="button" id="sample-sql" class="btn btn-sm btn-outline-light">Insert starter query</button></div>
+          <div class="mt-3"><label for="sql-parameters" class="form-label">Bind parameters (JSON)</label><textarea id="sql-parameters" class="form-control font-monospace" name="parameters" rows="2" placeholder='{"region":"West"}'>{{ parameters_text or '{}' }}</textarea><div class="form-text text-muted">In SQL, reference values with placeholders such as <code>:region</code>. Do not put values directly into SQL text.</div></div>
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3"><div class="small text-muted">Selected tables: <span id="selected-count">{{ selected_ids|length }}</span></div><button class="btn btn-primary" type="submit" {{ 'disabled' if not datasets }}>Execute query</button></div>
+        </form>
+        <form id="save-form" method="post" action="{{ url_for('sql_studio.edit_saved_query', query_id=saved_query.id) if saved_query else url_for('sql_studio.save_query') }}" class="row g-3 mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="workspace_id" value="{{ workspace.id }}"><input type="hidden" name="table_selection_present" value="1"><input type="hidden" name="sql" id="save-sql"><input type="hidden" name="parameters" id="save-parameters">
+          <div class="col-12 col-md-4"><label for="saved-name" class="form-label">Query name</label><input class="form-control" id="saved-name" name="name" maxlength="120" value="{{ (saved_query.results_json or {}).get('name','') if saved_query else '' }}" placeholder="e.g. Monthly revenue by region"></div>
+          <div class="col-12 col-md-5"><label for="saved-description" class="form-label">Description</label><input class="form-control" id="saved-description" name="description" maxlength="2000" value="{{ (saved_query.results_json or {}).get('description','') if saved_query else '' }}" placeholder="What does this query answer?"></div>
+          <div class="col-12 col-md-auto align-self-end"><button class="btn btn-outline-light">{{ 'Update saved query' if saved_query else 'Save query' }}</button></div>
+        </form>
+      </section>
+
+      {% if error %}<div class="alert alert-error" role="alert"><strong>Query not completed:</strong> {{ error }}</div>{% endif %}
+      {% if result %}<section class="studio-panel studio-section" id="query-results"><div class="d-flex justify-content-between align-items-start flex-wrap gap-2"><div><h2 class="h5">Query results</h2><div class="small text-muted">{{ result.total_rows }}{% if result.truncated %}+{% endif %} rows · {{ result.duration_ms }} ms · page {{ result.page }} of {{ result.total_pages }}{% if result.truncated %} · result cap reached{% endif %}</div></div><div class="d-flex gap-2"><a class="btn btn-sm btn-outline-light" href="{{ url_for('sql_studio.export_query_result', run_id=history_record.id, file_format='csv') }}">CSV</a><a class="btn btn-sm btn-outline-light" href="{{ url_for('sql_studio.export_query_result', run_id=history_record.id, file_format='xlsx') }}">Excel</a></div></div>
+        {% if result.columns %}<div class="table-responsive result-table mt-3"><table class="table table-dark table-striped table-hover table-sm align-middle"><thead><tr>{% for column in result.columns %}<th scope="col">{{ column.name }}<div class="small text-muted fw-normal">{{ column.type }}</div></th>{% endfor %}</tr></thead><tbody>{% for row in result.rows %}<tr>{% for value in row %}<td>{{ value if value is not none else 'NULL' }}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ result.columns|length }}">No rows returned.</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-muted mt-3 mb-0">The query returned no columns.</p>{% endif %}
+        {% if result.page_bytes_truncated %}<div class="small text-warning-emphasis mt-2">This page reached the 8 MiB display cap. Select fewer or shorter columns to page through the complete result.</div>{% elif result.total_pages > 1 %}<nav class="mt-3" aria-label="Query result pages"><ul class="pagination pagination-sm mb-0">{% for page_number in range(1,result.total_pages+1) %}<li class="page-item {{ 'active' if page_number == result.page }}"><a class="page-link" href="{{ url_for('sql_studio.execution_result', run_id=history_record.id, page=page_number) }}">{{ page_number }}</a></li>{% endfor %}</ul></nav>{% endif %}
+      </section>{% endif %}
+    </main>
+  </div>
+  {% endif %}
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
+<script>
+const textarea = document.getElementById('sql-editor');
+if (textarea) {
+  const editor = CodeMirror.fromTextArea(textarea, {mode:'text/x-sql', theme:'material-darker', lineNumbers:true, lineWrapping:true, tabSize:2, indentWithTabs:false, autofocus:false});
+  const executeForm = document.getElementById('execute-form');
+  const saveForm = document.getElementById('save-form');
+  executeForm.addEventListener('submit', () => { textarea.value = editor.getValue(); });
+  saveForm.addEventListener('submit', () => { document.getElementById('save-sql').value = editor.getValue(); document.getElementById('save-parameters').value = document.getElementById('sql-parameters').value; for (const selected of document.querySelectorAll('.table-choice:checked')) { const input = document.createElement('input'); input.type='hidden'; input.name='table_ids'; input.value=selected.value; saveForm.appendChild(input); } });
+  document.getElementById('clear-sql').addEventListener('click', () => { editor.setValue(''); editor.focus(); });
+  document.getElementById('sample-sql').addEventListener('click', () => { const table = document.querySelector('.table-choice')?.closest('.db-table')?.querySelector('.table-id')?.textContent.trim(); editor.setValue(table ? `SELECT *\nFROM ${table}\nLIMIT 100;` : 'SELECT 1;'); editor.focus(); });
+  document.getElementById('format-sql').addEventListener('click', () => { editor.setValue(formatSql(editor.getValue())); editor.focus(); });
+  document.querySelectorAll('.insert-table').forEach(button => button.addEventListener('click', () => { const cursor=editor.getCursor(); editor.replaceRange(button.dataset.table, cursor); editor.focus(); }));
+  const count = document.getElementById('selected-count');
+  document.querySelectorAll('.table-choice').forEach(box => box.addEventListener('change', () => { count.textContent=document.querySelectorAll('.table-choice:checked').length; }));
+  function formatSql(input) {
+    const keywords = new Set(['select','from','where','inner','left','right','full','join','on','group','having','order','by','limit','offset','as','and','or','case','when','then','else','end','with','distinct','union']);
+    let output='', quote='', word='', indent=0;
+    const newlineKeywords = new Set(['from','where','inner','left','right','join','group','having','order','limit','union']);
+    const flush = () => { if (!word) return; const lower=word.toLowerCase(); if (newlineKeywords.has(lower) && output.trim()) output=output.trimEnd()+'\n'+'  '.repeat(indent); output += keywords.has(lower) ? lower.toUpperCase() : word; word=''; };
+    for (let i=0;i<input.length;i++) { const ch=input[i]; if (quote) { output+=ch; if (ch===quote) { if (input[i+1]===quote) output+=input[++i]; else quote=''; } continue; } if (ch==="'" || ch==='"' || ch==='`') { flush(); quote=ch; output+=ch; continue; } if (/[A-Za-z0-9_]/.test(ch)) { word+=ch; continue; } flush(); if (ch==='(') { output+=' ('; indent++; } else if (ch===')') { indent=Math.max(0,indent-1); output=output.trimEnd()+')'; } else if (ch===',') output+=',\n'+'  '.repeat(indent); else if (/\s/.test(ch)) output+=' '; else output+=ch; }
+    flush(); return output.replace(/\n{3,}/g,'\n\n').trim();
+  }
+}
+</script>
+{% endblock %}
